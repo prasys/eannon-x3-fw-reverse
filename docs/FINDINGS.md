@@ -1214,3 +1214,15 @@ Two boots: `6b24ee18` (install run at 14:31 by the unit's clock, which reads 202
   do (~7 KB smaller), so the shadow falls back to them only when needed. *host build*
 - Pale accents: recoloured pixels take the accent's saturation and are darkened by `0.55 + 0.45 * s`, so a White theme keeps
   white glyphs readable on its buttons. *host build + preview images*
+
+## 27. Orange Settings theme and EQ fix on the owner's unit; `reskin.sh` ownership fix (2026-12-06)
+- **Owner's unit** (the one with B + C + strings `13dc16ce…`, guideline `libapis` `a7e98a68…` and a local reverse-duck
+  `libcomviews` `c8d08b0e…` in nvm): a patcher v1.10.0 stick installed the Settings theme in Orange (`#ff6d00`,
+  `libsetupviews` `3c58f591…`) and the EQ pair (`78546592…`, `acd5c007…`). Owner: the new colour shows in Settings. The first
+  non-amber colour seen on a unit. *owner observation; the stick log has not been read yet, so nvm mapping is not verified*
+- The same stick's `libapis` (filter + DPS, `65e83405…`) is refused by design: the guideline copy in nvm is not `reskin.sh`'s.
+  Its sun-build `libinfomodule` was not installed (`x3patch/mode` set to `status`; the owner keeps patch C, headlights).
+- **`reskin.sh` bug, fixed in the working tree:** in `install` mode it pruned every library without a payload unless it was
+  `libapis`, so a stick without home icons would have deleted another script's nvm `libcomviews`. `ours()` now needs a
+  `reskin.owned` record or a known amber build (`RESKIN_COMVIEWS_MD5`) for `libcomviews` as well, and a file it can't hash is
+  never ours. Test: `test_reskin.TestReskinShell.test_foreign_libcomviews_is_left_alone`. *host test*

@@ -50,6 +50,8 @@
 > **Update (2026-12-03, patcher v1.10.0):** the theme colour is chosen when the stick is made (presets or any `rrggbb`;
 > amber stays the default and builds byte-identical). Other colours are host-tested only (`ui-resources.md`, "Theme colour").
 > HT40 for the Wi-Fi AP has been installed and working since 2026-10-25 (FINDINGS 12); the section below is kept for reference.
+> **Update (2026-12-06, FINDINGS 27):** Orange Settings theme + EQ pair on the owner's unit; owner sees the colour. Next: read the
+> stick log (nvm mapping), test the EQ User curve there. `reskin.sh` no longer prunes a foreign nvm `libcomviews`.
 
 Ordered by value and risk. Each item points to its evidence in `FINDINGS.md`.
 

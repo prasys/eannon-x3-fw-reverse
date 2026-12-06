@@ -359,6 +359,19 @@ class TestReskinShell(_FakeStock):
             self.assertEqual((nvm / E.APIS).read_bytes(), b"guideline build")
             self.assertFalse((nvm / E.SETUPVIEWS).exists())
 
+    def test_foreign_libcomviews_is_left_alone(self) -> None:
+        # e.g. a reverse-duck test copy: not selected here, so install must not prune it
+        built = E.build_reskin(self.stock, settings=True)
+        with tempfile.TemporaryDirectory() as tds:
+            td = Path(tds)
+            nvm = td / "unit" / "media" / "flash" / "nvm"
+            nvm.mkdir(parents=True)
+            (nvm / E.COMVIEWS).write_bytes(b"reverse-duck build")
+            log = self._run(td, "install", built.files, self.stock)
+            self.assertIn("libcomviews.so.1: nvm copy", log)
+            self._run(td, "uninstall", {}, self.stock)
+            self.assertEqual((nvm / E.COMVIEWS).read_bytes(), b"reverse-duck build")
+
     def test_uninstall_list_removes_only_those(self) -> None:
         built = E.build_reskin(self.stock, settings=True, highlight=True)
         with tempfile.TemporaryDirectory() as tds:

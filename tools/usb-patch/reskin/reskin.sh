@@ -49,6 +49,10 @@ libcomdspviews.so.1:$T/application/lib/libcomdspviews.so.1.0.0:12a364db02859b1e7
 RESKIN_APIS_MD5="c96f0d437982e1da5dbb2afc09cf8df1 281e9641e9a2d60c2f21b6f186eee1f3 65e834055ea0920b53b7c29b50412467
 0db20b428ce8d1dbf27a9d994b0d5679 8da2b86f5ddf0c6b89193fd1b32af30f 3ecc39d3bc31d464e99e7f83df414c37
 9f6fd3478870939003b21b2fe69cab5e"
+# amber libcomviews builds installed before reskin.owned existed (Settings-tile test, icons, icons + clock,
+# clock only; FINDINGS 19.2-19.4). Other colours are recognised through reskin.owned.
+RESKIN_COMVIEWS_MD5="1d6fe68eb4832a2e0605db511106f7d1 ce5f076813eefc66c3822cd6a1123513 73de3727cfc390bbe5df3eef79092f96
+ac4f34cdf3c7df4fe78a99b65a156621"
 # installed together or not at all
 PAIR="libcomeqviews.so.1 libcomdspviews.so.1"
 # read only: the home plugin (loaded by full path, so never overridden); the patcher takes the
@@ -95,11 +99,18 @@ own_set() {
 	sync
 }
 
-# is the nvm copy $2 of soname $1 ours to replace or remove? Only libapis is shared (guideline.sh).
+# is the nvm copy $2 of soname $1 ours to replace or remove? libapis (guideline.sh) and libcomviews
+# (local reverse-duck test) are also installed by other scripts, so for those only a recorded or known
+# build counts. A file we can't hash is never ours.
 ours() {
-	[ "$1" = libapis.so.1 ] || return 0
+	case "$1" in
+	libapis.so.1) KNOWN=$RESKIN_APIS_MD5 ;;
+	libcomviews.so.1) KNOWN=$RESKIN_COMVIEWS_MD5 ;;
+	*) return 0 ;;
+	esac
 	M=$(md5of "$2")
-	case " $(echo $RESKIN_APIS_MD5) $(grep "^$1 " "$OWNED" 2>/dev/null | cut -d' ' -f2) " in
+	[ -n "$M" ] || return 1
+	case " $(echo $KNOWN) $(grep "^$1 " "$OWNED" 2>/dev/null | cut -d' ' -f2) " in
 	*" $M "*) return 0 ;;
 	esac
 	return 1
@@ -140,7 +151,7 @@ precheck() {    # $1 soname
 		log "ABORT $NAME: payload size differs from stock"; return 1
 	fi
 	if [ -f "$NVM/$NAME" ] && [ "$(md5of "$NVM/$NAME")" != "$PM" ] && ! ours "$NAME" "$NVM/$NAME"; then
-		log "ABORT $NAME: nvm copy (md5 $(md5of "$NVM/$NAME")) was not installed by this script (guideline stick?); not overwriting it. Remove it with its own stick first."
+		log "ABORT $NAME: nvm copy (md5 $(md5of "$NVM/$NAME")) was not installed by this script (guideline or reverse-duck stick?); not overwriting it. Remove it with its own stick first."
 		return 1
 	fi
 	return 0
@@ -197,7 +208,7 @@ remove_one() {    # $1 soname, $2 why
 		return 0
 	fi
 	if [ -e "$TARGET" ] && ! ours "$1" "$TARGET"; then
-		log "$2: $1: nvm copy (md5 $(md5of "$TARGET")) was not installed by this script (guideline stick?), left in place"
+		log "$2: $1: nvm copy (md5 $(md5of "$TARGET")) was not installed by this script (guideline or reverse-duck stick?), left in place"
 		return 0
 	fi
 	rm -f "$TARGET" "$TARGET.tmp" && sync && own_set "$1" "" && log "$2: removed $TARGET"

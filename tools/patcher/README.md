@@ -39,6 +39,12 @@ A friendly, step-by-step desktop app for preparing Eanon X3 (`X3_20250718` and `
 
 Requires Python 3.10+ with `tkinter` support (included by default in official Windows Python installers).
 
+On macOS, Homebrew's Python has no Tk. Use the python.org installer, or let `uv` fetch a standalone Python that has it:
+
+```bash
+UV_PYTHON_PREFERENCE=only-managed uv run --no-project --python 3.12 --with 'customtkinter>=5.2.2' python -m tools.patcher.main
+```
+
 ```bash
 pip install -r tools/patcher/requirements.txt
 python tools/patcher/main.py

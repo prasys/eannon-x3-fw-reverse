@@ -68,6 +68,7 @@ the owner's go-ahead.**
 | **B: Emperor restore** (1 byte, `libinfomodule.so` file offset `0x41d2b`, `0x80`→`0xb8`, `beq.w`→`b.w`) | nvm library override | on the owner's unit since 2026-10-25, mapped from nvm (FINDINGS 14); overnight Emperor test still pending |
 | **Language strings** (all 20 languages with tables, plus English fixes) | same library | in the same build |
 | **C: day/night follows live ILL at boot** (31 bytes in `libinfomodule.so`: call site `0x41ef2024`, cave `0x41ef1d2c`; needs B) | same library | on the owner's unit (installed 2026-10-26), owner reports it works; `DimmerState` flips `true`/`false` with `DimmerLevel` 16/32 in the snapshots (FINDINGS 15.9) |
+| **D: filter slope at boot** (site `0x41ef1fdc`, 12-byte cave `0x41ef1f18`; needs B) | same library | built, host-tested, **not on a unit** (FINDINGS 28, 29; issue #12) |
 | **wifi40** (adds `ht_capab=[HT40+][SHORT-GI-20][SHORT-GI-40]` to `softap.conf`) | `/media/flash/nvm/softap.conf` | applied, verified after cold boots (`secondary_channel=1`) |
 | **Theme: Settings images and list highlight** (Settings images recoloured to the theme colour/graphite in `libsetupviews`; list highlight `#41d4eb`→theme colour in `libcomwidgets`, 3 bytes) | nvm library override (`tools/usb-patch/reskin`, patcher cards) | amber on a contributor's unit since 2026-12-02, Launcher maps both from nvm and it works (FINDINGS 19.1). Orange Settings images on the owner's unit 2026-12-06, owner sees the new colour (FINDINGS 27). Other colours host-tested only |
 | **Theme: home icons and clock** (22 white home tiles and the clock digits in the theme colour, added to `libcomviews`' three resource trees, which shadow the home plugin's copies) | nvm library override (same script, patcher card) | amber icons + clock (`73de3727…`) on a contributor's unit since 2026-12-03, loaded from nvm, icons work (FINDINGS 25) |
@@ -94,6 +95,7 @@ The USB hook runs from mdev, independent of the UI, so this works even if the La
 | `tools/usb-patch/wifi40/wifi40.sh` | HT40 patch with a health check and automatic undo if hostapd doesn't come up |
 | `tools/sun_daynight.py` | Day/night by sunrise & sunset: list places, print a table, or build the `x3patch` payload (B + strings + C + sun) |
 | `tools/apply_daynight.py` | Applies patch C to an installed patch-B payload (keeps its strings), writes `libinfomodule.so` + `.md5` |
+| `tools/apply_filter_slope.py` | Applies patch D to an existing patch-B payload (keeps its strings) |
 | `tools/build_payload.py` | Builds the payload: stock library + patch B + string tables → `libinfomodule.so`, `.md5`, `BUILD.txt` |
 | `tools/strings/strtab.py` | Extracts and rebuilds the string tables (`extract` / `build` / `check`) |
 | `tools/strings/overrides.json`, `tables_final.json` | Hand fixes, and the finished tables for all languages |

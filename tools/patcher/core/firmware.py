@@ -28,6 +28,13 @@ class FirmwareProfile:
     plt_exec_dimmer_state_only: int
     plt_exec_dimmer_state: int
     tables_va: int
+    # Patch D (filter slope, FINDINGS 29): `blx SetupExec::DSPDataResume` on the restore path, and the
+    # last 12 bytes of the branch patch B makes dead (after the sun cave)
+    patchd_site: int
+    patchd_site_old: bytes
+    patchd_cave: int
+    plt_filter_info_default: int
+    plt_dsp_data_resume: int
     tested_on_unit: bool
     sun: Optional["SunCoords"] = None   # day/night-by-sun patch; None = not ported to this firmware
     wallpaper_paths: Optional[int] = None  # file offset of the 5 wallpaper path strings (38-byte stride); None = not ported
@@ -66,6 +73,11 @@ FIRMWARES_BY_STOCK_MD5: dict[str, FirmwareProfile] = {
         plt_exec_dimmer_state_only=0x41EE4F54,
         plt_exec_dimmer_state=0x41EE54B8,
         tables_va=0x41F30280,
+        patchd_site=0x41EF1FDC,
+        patchd_site_old=bytes.fromhex("f1f7c0ef"),
+        patchd_cave=0x41EF1F18,
+        plt_filter_info_default=0x41EE5824,
+        plt_dsp_data_resume=0x41EE3F60,
         tested_on_unit=True,
         wallpaper_paths=0x4D20A,   # FINDINGS 19.5; table of pointers at file 0x8182c
         sun=SunCoords(
@@ -98,6 +110,11 @@ FIRMWARES_BY_STOCK_MD5: dict[str, FirmwareProfile] = {
         plt_exec_dimmer_state_only=0x41EE4F54,
         plt_exec_dimmer_state=0x41EE54B8,
         tables_va=0x41F30288,
+        patchd_site=0x41EF1FE4,
+        patchd_site_old=bytes.fromhex("f1f7bcef"),
+        patchd_cave=0x41EF1F20,
+        plt_filter_info_default=0x41EE5824,
+        plt_dsp_data_resume=0x41EE3F60,
         tested_on_unit=False,
     ),
 }

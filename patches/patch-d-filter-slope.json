@@ -1,0 +1,47 @@
+{
+ "name": "patch D: valid HPF/LPF slope at boot",
+ "docs": "docs/FINDINGS.md sections 28 (cause) and 29 (patch)",
+ "file": "libinfomodule.so (X3_20250718, /application/lib/module/default/); requires patch B",
+ "changes": [
+  {
+   "vaddr": "0x41ef1fdc",
+   "file_offset": "0x41fdc",
+   "len": 4,
+   "old": "f1f7c0ef (blx SetupExec::DSPDataResume)",
+   "new": "fff79cbf (b.w 0x41ef1f18)"
+  },
+  {
+   "vaddr": "0x41ef1f18",
+   "file_offset": "0x41f18",
+   "len": 12,
+   "new": "f3f784ec f2f720e8 00f05eb8",
+   "meaning": "last 12 bytes of the branch patch B made dead (after the sun code): blx FilterInfoSetting_ToDefault (0x41ee5824); blx DSPDataResume (0x41ee3f60); b.w 0x41ef1fe0"
+  }
+ ],
+ "effect": "the default filter slope (12 dB/oct) is in the DSP state before the boot filter sends, as on the stock defaults path; saved settings are not touched",
+ "patched_md5": {
+  "B + C + D + tables_final.json": "117e11b5eaf20f496504a65b10c55ea6",
+  "owner's installed build 13dc16ce + D": "c085b17c55ff088a7ef0f878e5cb94cb"
+ },
+ "build": "USB patcher: Emperor card, 'Also fix quiet audio' (v1.11.0); tools/build_payload.py ... --filter-slope; or tools/apply_filter_slope.py <patch B payload> <outdir>",
+ "delivery": "nvm library override (tools/usb-patch/x3patch); undo = reinstall the previous payload or mode=uninstall",
+ "evidence": "assembly (disassembly of the built files checked) + host tests; NOT run on the unit",
+ "limits": "with a filter off, fc 0 is still sent unless filter-off-through (libapis) is installed too",
+ "ports": {
+  "X3_20250812": {
+   "changes": [
+    {
+     "vaddr": "0x41ef1fe4",
+     "len": 4,
+     "old": "f1f7bcef"
+    },
+    {
+     "vaddr": "0x41ef1f20",
+     "len": 12,
+     "meaning": "same code, same stubs"
+    }
+   ],
+   "evidence": "assembly + host tests; untested on unit"
+  }
+ }
+}

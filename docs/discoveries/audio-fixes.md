@@ -1,5 +1,6 @@
 # Audio fixes: EQ User curve, filter off, DPS
-**Status:** all three built and host-tested (patcher v1.9.0, card "Audio Fixes"); **not on the unit**. FINDINGS 22.
+**Status:** all three built (patcher v1.9.0, card "Audio Fixes") and installed on the owner's unit 2026-12-03; filter off confirmed there
+(`set eq failed` 8 -> 0), EQ and DPS not yet confirmed (FINDINGS 22, 25). **Filters on is not fixed**: see section 2 and FINDINGS 28.
 Code: `tools/patcher/core/eq_user.py` + cave `tools/patcher/asm/eq_user_cave.S` (EQ), `tools/patcher/core/apis.py`
 (filter, DPS; shares `libapis.so.1` with the shuffle fix). Tests: `tools/patcher/tests/test_audio_fixes.py`.
 Patch descriptions: `patches/eq-user-curve.json`, `patches/filter-off-through.json`, `patches/dps-off.json`.
@@ -42,6 +43,9 @@ Patch descriptions: `patches/eq-user-curve.json`, `patches/filter-off-through.js
   `saveEqSetting`, its unwind entry no longer matches the changed push (only `bad_alloc` could do that).
 
 ## 2. High-/low-pass "off" never reaches the DSP (ROADMAP Bug 4, FINDINGS 5.9)
+> **Correction (2026-12-27, FINDINGS 28):** the DSP side refuses these sends because the **slope** is garbage, not because fc is 0, and it writes
+> the malformed bands anyway. Filters **on** (fc 30/19000) fail the same way at boot and this fix does not cover them. The slope (blob +0x37) is
+> not restored at boot; patch D (FINDINGS 29, `libinfomodule`, not on the unit yet) sets it before the filters are sent; keep this fix for "off".
 - The `APP_CMD_SET_EQ_ext 20band` garbage (fc 6, q -1.79e36, gain nan) is the unused bands: every builder first marks all
   20 bands type 6 and fills only its own (EQ bands 0-15 in `libapis` `initEqSystemVal16`/`initEqValue16`, VBass band 16
   in `libinfomodule`, filter band 18/19 in `AudioControl::setFilter`). Sends with that garbage succeed, so the DSP ignores

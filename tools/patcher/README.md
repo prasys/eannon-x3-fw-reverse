@@ -13,6 +13,7 @@ A friendly, step-by-step desktop app for preparing Eanon X3 (`X3_20250718` and `
      - Click **Prepare Read-Only Car Stick** if you don't have the firmware file (plug into your car for ~60 s, bring it back to your PC, and the app automatically reads your unit's stock library and logs).
    - **Step 2 — Select Patches:** Toggle the fixes you want:
      - **Emperor / DSP Restore Fix (Patch B)** — keeps DSP/Emperor settings after cold boots & MCU resets.
+       - *Also fix quiet audio until DSP > Filter is opened (Patch D, v1.11.0+, experimental, untested)* — sends the high/low-pass filters with a valid slope at boot. With a filter switched off, also tick "Audio Fixes".
      - **Day / Night Follows Headlights (Patch C)** — stops the screen from starting stuck in dim night mode (requires Patch B).
      - **UI Language & Translation Fixes** — fixes broken/untranslated labels across 20 languages.
      - **Wi-Fi 40 MHz (`wifi40`)** — upgrades the 5 GHz wireless AA/CarPlay AP to HT40, with automatic self-undo if Wi-Fi doesn't start.

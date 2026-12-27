@@ -31,6 +31,7 @@ to `X3_20250718` for legacy sticks):
 | string fixes only (FINDINGS 11) | `c8fceef18c51ab983634744470663672` |
 | patch B + string fixes | `573843500395e13431fde51d2d5f1422` |
 | patch C (day/night, FINDINGS 15.8) on the installed B + strings payload | `13dc16cefa948c1cc9914a15ef6560b2` (accepted via its `.md5` sidecar; build with `tools/apply_daynight.py`). The md5 depends on the string tables: a from-stock build with `tools/build_payload.py --daynight` and `tables_final.json` gives `cf3cb416b72f7fb4d576e95095c2b7a7` (same code, different string bytes). The language build is a separate task |
+| B + strings + C + patch D (filter slope, FINDINGS 29) | `117e11b5eaf20f496504a65b10c55ea6` (`tools/build_payload.py ... --daynight --filter-slope`; on another payload use `tools/apply_filter_slope.py`, accepted via its `.md5` sidecar). *Not run on the unit* |
 | B + strings + C + day/night by sun (FINDINGS 20; `tools/sun_daynight.py` or the patcher card) | depends on place and options (Berlin, defaults: `c830ac838bdd59641db9b35d0eb3da86`; `050b2630…` before v1.9.1); accepted via its `.md5` sidecar. *Not run on the unit* |
 
 ### `X3_20250812` / Aug 12 2025 `7047-XBB_UI02` (stock `6a5ce057b32f19576dfd8b60645d3923`, FINDINGS 18.2; *assembly, untested on unit*)

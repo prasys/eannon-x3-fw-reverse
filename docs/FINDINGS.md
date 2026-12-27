@@ -1141,6 +1141,7 @@ Inputs: `fw/fs/spapp` unsquashed from `ISPBOOOT.BIN` md5 `b9c48d3650af355044d220
   Cave in each library's text-segment padding (0x23848 / 0x6fd2c), sites in `patches/eq-user-curve.json`. Builds
   libcomeqviews `78546592…`, libcomdspviews `acd5c007…` (stock `8e716bc4…` / `12a364db…`). *parsed (tests)*
 ### 22.2 High-/low-pass off (Bug 4 in ROADMAP; corrects 5.9)
+> **Corrected by 28:** the sends are refused for their slope, not for fc 0; fc 30/19000 sends fail too.
 - The 20-band garbage is the unused type-6 bands; those sends succeed. The 8 `set eq failed` per boot are HPF/LPF with
   fc 0 from `SpeakerExec::onOffFilterSetting` (`libinfomodule` 0x41efa604, fc store 0x41efa650) ->
   `AUDIF_Set_Filter` 0x41efa59c -> `AUDIF_AppCmd(1)` -> `AudioControl::setFilter` (call 0x41efa3cc). *assembly + runtime*
@@ -1226,3 +1227,41 @@ Two boots: `6b24ee18` (install run at 14:31 by the unit's clock, which reads 202
   `libapis`, so a stick without home icons would have deleted another script's nvm `libcomviews`. `ours()` now needs a
   `reskin.owned` record or a known amber build (`RESKIN_COMVIEWS_MD5`) for `libcomviews` as well, and a file it can't hash is
   never ours. Test: `test_reskin.TestReskinShell.test_foreign_libcomviews_is_left_alone`. *host test*
+
+## 28. HPF/LPF at boot: slope never restored, malformed bands still written (issues #12/#13, 2026-12-27, static + reporter's logs)
+Inputs: stock X3_20250718 libraries, `parts/ecos.bin` (md5 `c3a81d94…`, NDS32 LE, body at 0x3d00040) and the five snapshots in issue #12.
+- **Slope is lost on every restore boot.** `SpeakerExec::onOffFilterSetting` 0x41efa604 reads the slope from blob +0x37/+0x38 (0x41efa65c..66c).
+  `DSPDataResume_Off` restores only 0x27 bytes (`cmp` 0x41efa0d6), so +0x37 stays 0 (.bss). `FilterInfoSetting_ToDefault` 0x41ef9fbc sets it to 12,
+  but runs only on the defaults path (`loadSystemSettings` 0x41ef1e86) or when the saved key is missing or has the wrong size. Patch B always
+  takes the restore path (0x41ef1fdc), so every boot is affected; stock restore boots are too (`b95a160b`). *assembly + runtime*
+- **`AudioControl::setFilter` 0x41d4589c then sends stack garbage.** It writes the band's slope only for 6/12/18/24 (0x41d458f0..910) and never writes q.
+  Logged at boot: HPF slope 33686018 / 224456 / 1324224, LPF slope 5. *assembly + runtime*
+- **The refusal comes from the eCos audio core.** `AUD_Set_Biquad` 0x03e29e2e returns -8 for a type 4/5 band with slope >= 2 at band index >= 18
+  (0x03e29f78..86, 0x03e29ff6). fc is not checked; q is used only for type 3 (0x03e29ef6). So fc 0 and fc 30/19000 fail alike. *assembly + runtime*
+- **Refused bands are still written.** The words are stored at 0x03e29f70/74, before the check, and the buffer is committed regardless (0x03e2a02a).
+  word0 = slope | method<<3 | type<<6 | gain<<9, so garbage slope bits spill into type and gain. *assembly*; word values below *computed from logged slopes*:
+
+| Send | HPF word0 (band 19) | LPF word0 (band 18) |
+| --- | --- | --- |
+| `b95a160b` boot (stock) | 0x034a (type 5, gain field 1) | 0x0105 |
+| `2441b6c5` boot | 0x6dc8 (type 7, gain field 54) | 0x0105 |
+| `0badbb73` boot (reported quiet) | 0x35c8 (type 7, gain field 26) | 0x0105 |
+| `e8ef44ef` boot (reported normal) | not logged (wrapped) | 0x0105 |
+| Opening DSP > Filter (slope 12) | 0x0149 (type 5, gain 0) | 0x0101 |
+
+- **Opening DSP > Filter** (first open builds `DspFilterView`) re-sends both filters with slope 12 and the same fc as boot; when off that is fc 0
+  (`exeOffSwitchFilter` 0x185e6, `strh` 0 at 0x18614). So with unchanged switches the slope is the only thing it corrects; fc 0 alone cannot explain
+  a jump on opening the page. *assembly; the sends themselves were never captured*
+- **Labels:** `0badbb73` ("ON, quiet") booted with `[DSPOn Data]` `01 00 00 01` and sent fc 0, i.e. filters off, and had `01 01 01 01` saved by the next
+  boot. `e8ef44ef` ("OFF, normal") booted with `01 01 01 01` and sent fc 19000, i.e. on. The UI and boot reader agree that 1 = on. *runtime + assembly (UI side: worker read)*
+- **`filter-off-through` covers only "off"** (type 0 skips the slope check). With filters on, the garbage slope is still sent. *assembly*
+- **Not verified:** that the malformed words are what makes audio quiet (DSP microcode not analysed); that the page's sends succeed; the HPF slope in `e8ef44ef`.
+
+## 29. Patch D: valid HPF/LPF slope at boot (2026-12-27, built offline, not on the unit; `patches/patch-d-filter-slope.json`)
+- On the restore path, `blx SetupExec::DSPDataResume` (0x41ef1fdc) becomes `b.w 0x41ef1f18`; there: `FilterInfoSetting_ToDefault()`, `DSPDataResume()`,
+  `b.w 0x41ef1fe0`. No push/pop, so it runs in `loadSystemSettings`' own frame. The defaults cover blob +0x2b..+0x3c, the restore +0x0..+0x2a: no overlap. *assembly*
+- The 12 bytes are the end of the branch patch B made dead. The sun code ends at 0x41ef1e28 and no branch from outside enters the region. *assembly*
+- Aug 2025 build: same code at +8 (site 0x41ef1fe4, cave 0x41ef1f20), same PLT stubs. *assembly*
+- md5: B + C + D + `tables_final.json` `117e11b5eaf20f496504a65b10c55ea6`; owner's `13dc16ce…` + D `c085b17c55ff088a7ef0f878e5cb94cb` (13 bytes differ).
+- Not changed: VBass off has the same unrestored default (`vBassInfoSetting_ToDefault` 0x41efa030), left alone so the test has one variable.
+- **Test:** filters on, cold boot: no `set eq failed`, `type:5`/`type:4` lines show `slope:1`, no level change on opening DSP > Filter. **Not verified on a unit.**

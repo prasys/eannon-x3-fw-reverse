@@ -313,6 +313,8 @@ def prepare_install_stick(
             summary.append("Patch B: Emperor / DSP Restore Fix (survives cold boots / MCU memory resets)")
         if selection.daynight_ill:
             summary.append("Patch C: Day/Night Mode follows live headlights (ILL) at startup")
+        if selection.filter_slope:
+            summary.append("Patch D: valid high/low-pass slope at boot (experimental; quiet audio until DSP > Filter is opened)")
         if selection.daynight_sun and selection.sun is not None:
             summary.append(
                 f"Day/Night by sunrise & sunset (experimental): {selection.sun.describe()}; headlights no longer switch it"

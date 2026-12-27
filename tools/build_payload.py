@@ -2,7 +2,7 @@
 # Build the x3patch payload: stock libinfomodule.so + patch B (Emperor restore, FINDINGS 9)
 # + the finished UI string tables (FINDINGS 11/12).
 #
-#   build_payload.py <stock libinfomodule.so> <tables.json> <outdir> [--daynight]
+#   build_payload.py <stock libinfomodule.so> <tables.json> <outdir> [--daynight] [--filter-slope]
 #
 # Supports both verified stock firmwares:
 #   - X3_20250718 (Jul 2025, md5 f00b52a739bb333307ee9a841bd02369)
@@ -11,6 +11,9 @@
 # --daynight adds patch C (FINDINGS 15): loadSystemSettings no longer restores a saved night
 # state on the RstMemory==0 path; it calls exec_dimmer_state(0xa5) so the live ILL decides.
 # The code sits in the (dead with patch B) MCU-reset branch, so patch C requires patch B.
+#
+# --filter-slope adds patch D (FINDINGS 29): the restore path sets the default HPF/LPF slope (12)
+# before DSPDataResume, so the boot filter sends are valid. Requires patch B.
 #
 # tables.json is tools/strings/tables_final.json: {lang: [417 strings]}. Only strings that
 # differ from stock are written as overrides (nl has no table and is skipped). Writes
@@ -42,6 +45,9 @@ FIRMWARES = {
         'plt_exec_dimmer_state_only': 0x41ee4f54,
         'plt_exec_dimmer_state': 0x41ee54b8,
         'tables_va': 0x41f30280,
+        'patchd_site': 0x41ef1fdc,
+        'patchd_site_old': bytes.fromhex('f1f7c0ef'),
+        'patchd_cave': 0x41ef1f18,
     },
     '6a5ce057b32f19576dfd8b60645d3923': {
         'name': 'X3_20250812',
@@ -54,6 +60,9 @@ FIRMWARES = {
         'plt_exec_dimmer_state_only': 0x41ee4f54,
         'plt_exec_dimmer_state': 0x41ee54b8,
         'tables_va': 0x41f30288,
+        'patchd_site': 0x41ef1fe4,
+        'patchd_site_old': bytes.fromhex('f1f7bcef'),
+        'patchd_cave': 0x41ef1f20,
     },
 }
 
@@ -106,6 +115,32 @@ def patch_daynight(d, fw=None):
     d[so:so + 8] = thumb_call(fw['site'], fw['cave'], False) + bytes.fromhex('00bf00bf')  # bl cave; nop; nop
 
 
+def thumb_b(pc, target):
+    # Thumb-2 B.W: the BL encoding with bit 14 of the second halfword clear
+    b = bytearray(thumb_call(pc, target, False))
+    b[3] &= ~0x40
+    return bytes(b)
+
+
+PLT_FILTER_INFO_DEFAULT = 0x41ee5824     # SpeakerExec::FilterInfoSetting_ToDefault (both firmwares)
+PLT_DSP_DATA_RESUME = 0x41ee3f60         # SetupExec::DSPDataResume
+
+
+def patch_filter_slope(d, fw=None):
+    """patch D: restore path calls FilterInfoSetting_ToDefault() (slope 12) before DSPDataResume()"""
+    if fw is None:
+        fw = next((f for f in FIRMWARES.values() if d[f['patchb_off']] == PATCHB_NEW and
+                   bytes(d[f['patchd_site'] - f['base']:f['patchd_site'] - f['base'] + 4]) == f['patchd_site_old']), None)
+        assert fw, 'not a supported patch-B payload without patch D'
+    assert d[fw['patchb_off']] == PATCHB_NEW, 'patch D needs patch B'
+    c, site, base = fw['patchd_cave'], fw['patchd_site'], fw['base']
+    assert bytes(d[site - base:site - base + 4]) == fw['patchd_site_old'], 'call site is not the stock bytes'
+    d[c - base:c - base + 12] = (thumb_call(c, PLT_FILTER_INFO_DEFAULT, True)
+                                 + thumb_call(c + 4, PLT_DSP_DATA_RESUME, True) + thumb_b(c + 8, site + 4))
+    d[site - base:site - base + 4] = thumb_b(site, c)
+    return fw
+
+
 def md5(b):
     return hashlib.md5(b).hexdigest()
 
@@ -116,6 +151,7 @@ def strtab(*a):
 
 def main():
     daynight = '--daynight' in sys.argv
+    slope = '--filter-slope' in sys.argv
     stock_p, tables_p, out = [a for a in sys.argv[1:] if not a.startswith('--')][:3]
     d = bytearray(open(stock_p, 'rb').read())
     in_md5 = md5(d)
@@ -141,16 +177,19 @@ def main():
     json.dump(over, open(ov, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     so = os.path.join(out, 'libinfomodule.so')
     strtab('build', pb, ov, so)    # strtab only accepts known builds, so patch C goes on afterwards
-    if daynight:
+    if daynight or slope:
         e = bytearray(open(so, 'rb').read())
-        patch_daynight(e, fw)
+        if daynight:
+            patch_daynight(e, fw)
+        if slope:
+            patch_filter_slope(e, fw)
         open(so, 'wb').write(e)
     h = md5(open(so, 'rb').read())
     open(so + '.md5', 'w').write(h + '\n')
     open(so + '.stock_md5', 'w').write(in_md5 + '\n')
     open(os.path.join(out, 'BUILD.txt'), 'w').write(
-        'firmware %s\ninput   libinfomodule.so md5 %s\npatches emperor-restore%s\nstrings %s (%d languages)\n'
-        'output  libinfomodule.so md5 %s, %d bytes\n' % (fw['name'], in_md5, ' daynight-ill' if daynight else '', os.path.basename(tables_p), len(over), h, os.path.getsize(so)))
+        'firmware %s\ninput   libinfomodule.so md5 %s\npatches emperor-restore%s%s\nstrings %s (%d languages)\n'
+        'output  libinfomodule.so md5 %s, %d bytes\n' % (fw['name'], in_md5, ' daynight-ill' if daynight else '', ' filter-slope' if slope else '', os.path.basename(tables_p), len(over), h, os.path.getsize(so)))
     for n in os.listdir(tmp):
         os.remove(os.path.join(tmp, n))
     os.rmdir(tmp)

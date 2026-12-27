@@ -55,6 +55,7 @@ What it can install (all experimental except B, C, strings and wifi40):
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | Emperor / DSP restore (B)            | keeps Emperor and DSP settings after a cold boot                                                                              | `libinfomodule.so`                                          |
 | Day/night follows headlights (C)     | starts in the mode the headlights call for, instead of stuck in night mode                                                    | same                                                        |
+| Quiet audio until DSP > Filter (D)   | sends the high/low-pass filters with a valid slope at boot (option on the B card, experimental)                               | same                                                        |
 | Day/night by sunrise and sunset      | switches at sunrise and sunset for a place you choose (the unit has no GPS); the headlights no longer switch it               | same                                                        |
 | UI language fixes                    | fixes menu text in 20 languages                                                                                               | same                                                        |
 | Charcoal wallpapers                  | two dark wallpapers in picker slots 3 and 4, or your own 1024x600 picture                                                     | same, plus `nvm/wallpaper/`                                 |
@@ -92,6 +93,7 @@ sun, shuffle and audio patches were developed on.
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Emperor / DSP restore (B)                 | on the owner's unit since 2026-10-25 and loaded from nvm; the overnight test is still to do                                          |
 | Day/night follows headlights (C)          | works on the owner's unit                                                                                                            |
+| Quiet audio until DSP > Filter (D)        | built and tested on the computer only; not tried on a unit yet                                                                       |
 | UI language fixes                         | installed with B; the tables still need a review on the unit                                                                         |
 | Wi-Fi 40 MHz                              | works, checked after several cold boots                                                                                              |
 | Colour theme: Settings and list highlight | amber works on a contributor's unit; orange Settings screens show on the owner's unit; other colours are tested on the computer only |

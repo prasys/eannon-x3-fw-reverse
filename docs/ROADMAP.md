@@ -55,6 +55,13 @@
 
 Ordered by value and risk. Each item points to its evidence in `FINDINGS.md`.
 
+## Issue #12: quiet boot until DSP > Filter is opened (next)
+Every restore boot sends HPF/LPF with a garbage slope, and the DSP keeps the malformed bands (FINDINGS 28). Patch B makes every boot a restore boot.
+1. Built: patch D (FINDINGS 29, patcher v1.11.0, off by default). Use with `filter-off-through`, which covers filters off.
+   VBass off has the same gap (`vBassInfoSetting_ToDefault` 0x41efa030); not changed yet.
+2. Test on a unit: 0 `set eq failed` at boot with filters on, and no level jump when DSP > Filter is opened.
+3. Still needed from the reporter: the capture of the tap, and which switch positions the quiet boot really had.
+
 ## Bug 1: Emperor / DSP settings not remembered (top priority)
 
 **Cause:** the DSP page never writes Emperor (time alignment), Filter, Loudness, VBass

@@ -4,6 +4,7 @@ Supports any valid combination of the verified `libinfomodule.so` patches across
 all firmwares registered in `tools/patcher/core/firmware.py`:
   - Patch B: Emperor (DSP) restore (`beq.w` -> `b.w`)
   - Patch C: Day/Night follows live ILL at boot (24-byte cave + 8-byte call site; requires Patch B)
+  - Patch D: default HPF/LPF slope set before the DSP settings are restored (12-byte cave + 4-byte site; requires Patch B)
   - UI Language String Fixes (20 language tables via ELF RELA + post-.bss string blob)
   - Day/Night by sunrise/sunset ("sun only"; cave after Patch C + state/table blob; requires Patch B)
   - Charcoal wallpapers: picker slots' path strings point at files x3patch installs in /media/flash/nvm/wallpaper
@@ -57,11 +58,13 @@ class PatchSelection:
     dps_off: bool = False          # skip the dead DPS/Bongiovi calls (libapis, experimental)
     daynight_sun: bool = False     # Day/Night by sunrise/sunset instead of headlights (requires Patch B)
     sun: Optional["SunConfig"] = None
+    filter_slope: bool = False     # Patch D: valid HPF/LPF slope at boot (requires Patch B, experimental)
     wallpapers: tuple = ()         # wallpaper.Wallpaper per replaced picker slot (files go to nvm)
 
     @property
     def needs_libinfomodule(self) -> bool:
-        return self.emperor_restore or self.daynight_ill or self.ui_strings or self.daynight_sun or bool(self.wallpapers)
+        return self.emperor_restore or self.daynight_ill or self.ui_strings or (
+            self.daynight_sun or self.filter_slope or bool(self.wallpapers))
 
     @property
     def needs_reskin(self) -> bool:
@@ -71,6 +74,8 @@ class PatchSelection:
     def validate(self) -> None:
         if self.daynight_ill and not self.emperor_restore:
             raise PatchError("Day/Night ILL fix (Patch C) requires Emperor Restore (Patch B).")
+        if self.filter_slope and not self.emperor_restore:
+            raise PatchError("Filter slope at boot (Patch D) requires Emperor Restore (Patch B).")
         if self.daynight_sun:
             if not self.emperor_restore:
                 raise PatchError("Day/Night by sunrise/sunset requires Emperor Restore (Patch B).")
@@ -178,6 +183,25 @@ def _apply_patch_c(d: bytearray, fw: FirmwareProfile) -> None:
     if bytes(d[so : so + 8]) != fw.patchc_site_old:
         raise PatchError("Patch C call site does not match stock bytes")
     d[so : so + 8] = _thumb_call(fw.patchc_site, fw.patchc_cave, False) + bytes.fromhex("00bf00bf")
+
+
+def _apply_patch_d(d: bytearray, fw: FirmwareProfile) -> None:
+    """Restore path: FilterInfoSetting_ToDefault() (slope 12) before SetupExec::DSPDataResume().
+
+    The cave is branched to and branches back, so it runs in loadSystemSettings' own stack frame.
+    Must match tools/build_payload.py patch_filter_slope()."""
+    if d[fw.patchb_off] != fw.patchb_new:
+        raise PatchError("Patch D requires Patch B to be applied first")
+    if fw.sun is not None and fw.patchd_cave < fw.sun.cave + len(sun_cave.CODE):
+        raise PatchError("Patch D cave overlaps the sun code")
+    c, so = fw.patchd_cave, fw.patchd_site - fw.base
+    if bytes(d[so : so + 4]) != fw.patchd_site_old:
+        raise PatchError("Patch D call site does not match stock bytes")
+    code = (_thumb_call(c, fw.plt_filter_info_default, True)      # slope 12, phase/gain 0
+            + _thumb_call(c + 4, fw.plt_dsp_data_resume, True)    # the call that was at the site
+            + _thumb_b(c + 8, fw.patchd_site + 4))                # back
+    d[c - fw.base : c - fw.base + len(code)] = code
+    d[so : so + 4] = _thumb_b(fw.patchd_site, c)
 
 
 # ---- ELF / String table manipulation (mirrors tools/strings/strtab.py) ----
@@ -498,6 +522,10 @@ def build_libinfomodule(
     if selection.daynight_ill:
         _apply_patch_c(d, fw)
         applied.append("daynight-ill")
+
+    if selection.filter_slope:
+        _apply_patch_d(d, fw)
+        applied.append("filter-slope")
 
     sun_line = ""
     if selection.daynight_sun:

@@ -112,6 +112,7 @@ class X3PatcherApp(ctk.CTk):
         self.var_drive_choice = ctk.StringVar(value="")
         self.var_patch_emperor = ctk.BooleanVar(value=True)
         self.var_patch_daynight = ctk.BooleanVar(value=True)
+        self.var_patch_slope = ctk.BooleanVar(value=False)
         self.var_patch_strings = ctk.BooleanVar(value=True)
         self.var_patch_sun = ctk.BooleanVar(value=False)
         default_place = _default_place()
@@ -474,7 +475,7 @@ class X3PatcherApp(ctk.CTk):
             sw.grid(row=0, column=1, rowspan=2, padx=18, pady=12)
             return card
 
-        add_patch_card(
+        emperor_card = add_patch_card(
             2,
             "Emperor / DSP Restore Fix (Patch B)",
             "Recommended • Needs Firmware",
@@ -483,6 +484,10 @@ class X3PatcherApp(ctk.CTk):
             self.var_patch_emperor,
             cmd=self._on_emperor_toggled,
         )
+        ctk.CTkCheckBox(
+            emperor_card, text="Also fix quiet audio until DSP > Filter is opened (Patch D, experimental, untested)",
+            variable=self.var_patch_slope, command=self._on_slope_toggled,
+        ).grid(row=2, column=0, columnspan=2, padx=16, pady=(0, 12), sticky="w")
         add_patch_card(
             3,
             "Day / Night Follows Headlights at Boot (Patch C)",
@@ -773,6 +778,7 @@ class X3PatcherApp(ctk.CTk):
         undo_items = [
             (self.var_undo_lib,
              "Library patches in libinfomodule.so: Emperor / DSP restore (B), Day/Night by headlights (C), "
+             "quiet-audio fix (D), "
              "Day/Night by sunrise & sunset, UI strings, wallpaper picker slots\n"
              "Deletes /media/flash/nvm/libinfomodule.so and /media/flash/nvm/wallpaper/. These share one file, so to "
              "drop only some of them build a new install stick in Step 2 without them."),
@@ -1075,6 +1081,15 @@ class X3PatcherApp(ctk.CTk):
             self.var_patch_sun.set(False)
             self._status_label.configure(text="Day/Night by sun was turned off because it requires Emperor Restore (Patch B).")
 
+        if not self.var_patch_emperor.get() and self.var_patch_slope.get():
+            self.var_patch_slope.set(False)
+            self._status_label.configure(text="The quiet-audio fix (Patch D) was turned off because it requires Emperor Restore (Patch B).")
+
+    def _on_slope_toggled(self) -> None:
+        if self.var_patch_slope.get() and not self.var_patch_emperor.get():
+            self.var_patch_emperor.set(True)
+            self._status_label.configure(text="Emperor Restore (Patch B) was enabled automatically because the quiet-audio fix depends on it.")
+
     def _build_sun_controls(self, card: ctk.CTkFrame) -> None:
         box = ctk.CTkFrame(card, fg_color="transparent")
         box.grid(row=2, column=0, columnspan=2, padx=16, pady=(0, 12), sticky="ew")
@@ -1193,6 +1208,7 @@ class X3PatcherApp(ctk.CTk):
         sel = PatchSelection(
             emperor_restore=self.var_patch_emperor.get(),
             daynight_ill=self.var_patch_daynight.get(),
+            filter_slope=self.var_patch_slope.get(),
             ui_strings=self.var_patch_strings.get(),
             wifi40=self.var_patch_wifi40.get(),
             diag_extras=self.var_diag_extras.get(),

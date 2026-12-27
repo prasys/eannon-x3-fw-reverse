@@ -164,6 +164,8 @@ delay).
 | Shuffle fix (patch) | `/media/flash/nvm/libapis.so.1`, sites in `patches/shuffle-random.json`, installed by `reskin/reskin.sh` |
 | EQ save / read (views) | `ComEqView::saveEqSetting` 0x8f4c / `readEqSetting` 0xa490 / mode `+0x30` (`libcomeqviews`); `DspEQView::saveEqSetting` 0x1122c / `readEqSetting` 0x11318 / mode `+0x48` (`libcomdspviews`); boot apply `SetupModule::exeSetupEq` 0xa9d4 (`libsetupmodule`) (FINDINGS 22.1) |
 | HPF/LPF send | `SpeakerExec::onOffFilterSetting` 0x41efa604 -> `AUDIF_Set_Filter` 0x41efa59c -> `AUDIF_AppCmd` 0x41efa38c (`libinfomodule`) -> `AudioControl::setFilter` 0x41d4589c (`libapis`); 20-band print in `libadriver` `SpAudSysController::control` (FINDINGS 22.2) |
+| HPF/LPF slope / refusal | slope blob +0x37, set only by `FilterInfoSetting_ToDefault` 0x41ef9fbc (`libinfomodule`); check and DSP write in eCos `AUD_Set_Biquad` 0x03e29e2e (`parts/ecos.bin`, body at 0x3d00040) (FINDINGS 28) |
+| Patch D (filter slope) | site 0x41ef1fdc, cave 0x41ef1f18..0x41ef1f24 (needs B) (FINDINGS 29) |
 | DPS | `AudioControl::setDpsEnable` 0x41d454c0 / `setDpsUserGain` 0x41d45760 (`libapis`); `AUDIF_DpsCmd` 0x1dcd0 (`libadriver`, always fails) (FINDINGS 22.3) |
 | Audio fixes (patch) | nvm `libcomeqviews.so.1`, `libcomdspviews.so.1` (key `audio.EQ.user`), `libapis.so.1`; `patches/eq-user-curve.json`, `filter-off-through.json`, `dps-off.json`; installed by `reskin/reskin.sh` |
 | Charcoal wallpaper files (patch) | `/media/flash/nvm/wallpaper/wp3.png`, `wp4.png|jpg`, installed by `x3patch/patch.sh` |
